@@ -1,0 +1,47 @@
+# Role & Objective
+Act as a Senior SAP BTP Full-Stack Developer (CAP Node.js + SAPUI5 + SAP SuccessFactors OData v2). Build a complete, production-ready SAP CAPM + SAPUI5 application that exposes a **Model Context Protocol (MCP)** server strictly following the official SAP CAP MCP Adapter guidelines (`https://cap.cloud.sap/docs/guides/ai/cap-mcp`) to read leave types, read employee leaves, and upsert leaves (for a single employee or multiple employees in bulk) in SAP SuccessFactors.
+
+---
+
+# Core SAP CAP MCP Guidelines to Enforce
+1. **Official Plugin Only**: Use `@cap-js/mcp` (`npm add @cap-js/mcp`). Do NOT hand-roll a custom Express `/mcp` route with `@modelcontextprotocol/sdk`.
+2. **Use-Case-Specific Service**: Expose a dedicated CAP service (e.g., `LeaveManagementService`) annotated with `@mcp` so AI agents only see leave-management capabilities.
+3. **Query & Actions Pattern**:
+   - Reads (`EmployeeTimes`, `TimeTypes`) are exposed as `@readonly` entities queryable via the adapter's `query` tool (CQL).
+   - Writes (single upsert & bulk upsert) MUST be exposed as CAP `action`s (since `@cap-js/mcp` supports queries and actions only).
+   - Enable `cds.mcp.per_action_tool: true` in `package.json` so each action is surfaced as a dedicated, strongly typed MCP tool alongside `describe` and `query`.
+4. **Rich LLM Context**:
+   - Add thorough CDS `/** ... */` doc comments, `@title`, and `@description` on the service, every entity, every element, every action, and every action parameter.
+   - Add service-level `@mcp.instructions` instructing AI agents to: (a) query `TimeTypes` first if the user provides a leave name instead of a `timeType` code, (b) always pass ISO `YYYY-MM-DD` dates to actions (the backend converts them to SuccessFactors `/Date(<ms>)/` format), and (c) use `upsertBulkLeaves` when more than one employee or multiple leave ranges are requested.
+5. **Local Autowiring & Inspection**: Configure `cds.mcp.autowire` in `package.json` for local development and ensure the app works cleanly with `cds watch`, `cds compile` (Server Card), and `npx @modelcontextprotocol/inspector`.
+
+---
+
+# Target SAP SuccessFactors OData v2 Integration
+- **Base URL**: `https://apisalesdemo8.successfactors.com/odata/v2`
+- **Entities**:
+  1. `TimeType` (`GET /odata/v2/TimeType?$format=json`) — to read available leave types (`externalCode`, `externalName_defaultValue`, `unit`, `classification`, etc.).
+  2. `EmployeeTime` (`GET /odata/v2/EmployeeTime?$format=json`) — to read leaves filtered by `userId`, `timeType`, `startDate`, `endDate`, `approvalStatus`.
+  3. **Upsert Endpoint**: `POST /odata/v2/upsert` (or `POST /odata/v2/EmployeeTime` with upsert semantics — make the path configurable via env var `SF_UPSERT_PATH`, defaulting to `/odata/v2/upsert`).
+- **Exact Required SuccessFactors Payload Format for EmployeeTime Upsert**:
+```json
+{
+  "__metadata": {
+    "type": "SFOData.EmployeeTime"
+  },
+  "externalCode": "70004_PTO_20261215_20261216",
+  "userId": "IO_ADMIN",
+  "userIdNav": {
+    "__metadata": {
+      "uri": "User('IO_ADMIN')"
+    }
+  },
+  "timeType": "TT_SICK_REC",
+  "timeTypeNav": {
+    "__metadata": {
+      "uri": "TimeType('TT_SICK_REC')"
+    }
+  },
+  "startDate": "/Date(1797292800000)/",
+  "endDate": "/Date(1797379200000)/"
+}

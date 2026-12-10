@@ -1,0 +1,7 @@
+node_modules/
+gen/
+mta_archives/
+*.mtar
+.env
+default-env.json
+.cdsrc-private.json

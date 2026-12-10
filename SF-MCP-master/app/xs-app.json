@@ -1,0 +1,19 @@
+{
+  "welcomeFile": "/leave-manager/index.html",
+  "authenticationMethod": "route",
+  "routes": [
+    {
+      "source": "^/odata/(.*)$",
+      "target": "/odata/$1",
+      "destination": "srv-api",
+      "authenticationType": "xsuaa",
+      "csrfProtection": true
+    },
+    {
+      "source": "^/leave-manager/(.*)$",
+      "target": "$1",
+      "localDir": "leave-manager/webapp",
+      "authenticationType": "xsuaa"
+    }
+  ]
+}

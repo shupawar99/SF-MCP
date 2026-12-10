@@ -1,0 +1,229 @@
+<mvc:View
+  controllerName="sf.leave.manager.controller.App"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns:core="sap.ui.core"
+  xmlns:f="sap.ui.layout.form"
+  xmlns:l="sap.ui.layout"
+  xmlns="sap.m"
+  displayBlock="true">
+  <App id="app">
+    <Page id="page" title="{i18n>appTitle}">
+      <content>
+        <IconTabBar id="tabs" expandable="false" stretchContentHeight="false" class="sapUiResponsiveContentPadding">
+          <items>
+
+            <!-- ============================ Leave Types ============================ -->
+            <IconTabFilter id="tabTypes" icon="sap-icon://list" text="{i18n>tabLeaveTypes}" key="types">
+              <Table id="typesTable" growing="true" growingThreshold="50" updateFinished=".onTableUpdated"
+                items="{ path: '/TimeTypes', parameters: { $count: true }, sorter: { path: 'externalName' } }">
+                <headerToolbar>
+                  <OverflowToolbar>
+                    <Title id="typesTitle" text="{i18n>tabLeaveTypes}" level="H2"/>
+                    <ToolbarSpacer/>
+                    <SearchField id="typeSearch" width="18rem" search=".onTypeSearch" liveChange=".onTypeSearch"/>
+                  </OverflowToolbar>
+                </headerToolbar>
+                <columns>
+                  <Column><Text text="{i18n>colCode}"/></Column>
+                  <Column><Text text="{i18n>colName}"/></Column>
+                  <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>colUnit}"/></Column>
+                  <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>colCategory}"/></Column>
+                  <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>colCountry}"/></Column>
+                </columns>
+                <items>
+                  <ColumnListItem>
+                    <ObjectIdentifier title="{externalCode}"/>
+                    <Text text="{externalName}"/>
+                    <Text text="{unit}"/>
+                    <Text text="{category}"/>
+                    <Text text="{country}"/>
+                  </ColumnListItem>
+                </items>
+              </Table>
+            </IconTabFilter>
+
+            <!-- ============================ Employee Leaves ============================ -->
+            <IconTabFilter id="tabLeaves" icon="sap-icon://appointment-2" text="{i18n>tabLeaves}" key="leaves">
+              <l:HorizontalLayout allowWrapping="true" class="lmFilterBar">
+                <VBox class="sapUiSmallMarginEnd">
+                  <Label text="{i18n>lblUserId}" labelFor="fUserId"/>
+                  <Input id="fUserId" width="12rem" submit=".onSearchLeaves"/>
+                </VBox>
+                <VBox class="sapUiSmallMarginEnd">
+                  <Label text="{i18n>lblTimeType}" labelFor="fTimeType"/>
+                  <ComboBox id="fTimeType" width="14rem" items="{ path: '/TimeTypes', sorter: { path: 'externalName' }, length: 1000 }">
+                    <core:ListItem key="{externalCode}" text="{externalName}" additionalText="{externalCode}"/>
+                  </ComboBox>
+                </VBox>
+                <VBox class="sapUiSmallMarginEnd">
+                  <Label text="{i18n>lblPeriod}" labelFor="fPeriod"/>
+                  <DateRangeSelection id="fPeriod" width="16rem"/>
+                </VBox>
+                <VBox class="sapUiSmallMarginEnd">
+                  <Label text="{i18n>lblStatus}" labelFor="fStatus"/>
+                  <Select id="fStatus" width="12rem" forceSelection="false">
+                    <core:Item key="" text=""/>
+                    <core:Item key="APPROVED" text="APPROVED"/>
+                    <core:Item key="PENDING" text="PENDING"/>
+                    <core:Item key="REJECTED" text="REJECTED"/>
+                    <core:Item key="CANCELLED" text="CANCELLED"/>
+                    <core:Item key="PENDING_CANCELLATION" text="PENDING_CANCELLATION"/>
+                  </Select>
+                </VBox>
+                <VBox justifyContent="End">
+                  <Label text=""/>
+                  <HBox>
+                    <Button text="{i18n>btnSearch}" type="Emphasized" press=".onSearchLeaves" class="sapUiTinyMarginEnd"/>
+                    <Button text="{i18n>btnClear}" press=".onClearLeaves"/>
+                  </HBox>
+                </VBox>
+              </l:HorizontalLayout>
+              <Table id="leavesTable" growing="true" growingThreshold="50" updateFinished=".onTableUpdated"
+                items="{ path: '/EmployeeTimes', parameters: { $count: true }, sorter: { path: 'startDate', descending: true } }">
+                <headerToolbar>
+                  <OverflowToolbar>
+                    <Title id="leavesTitle" text="{i18n>tabLeaves}" level="H2"/>
+                    <ToolbarSpacer/>
+                    <Button icon="sap-icon://refresh" press=".onRefreshLeaves" tooltip="Refresh"/>
+                  </OverflowToolbar>
+                </headerToolbar>
+                <columns>
+                  <Column><Text text="{i18n>colUserId}"/></Column>
+                  <Column><Text text="{i18n>colTimeType}"/></Column>
+                  <Column><Text text="{i18n>colStart}"/></Column>
+                  <Column><Text text="{i18n>colEnd}"/></Column>
+                  <Column><Text text="{i18n>colStatus}"/></Column>
+                  <Column minScreenWidth="Tablet" demandPopin="true" hAlign="End"><Text text="{i18n>colDays}"/></Column>
+                  <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>colCode}"/></Column>
+                  <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>colComment}"/></Column>
+                </columns>
+                <items>
+                  <ColumnListItem>
+                    <ObjectIdentifier title="{userId}"/>
+                    <Text text="{timeType}"/>
+                    <Text text="{startDate}"/>
+                    <Text text="{endDate}"/>
+                    <ObjectStatus text="{approvalStatus}" state="{ path: 'approvalStatus', formatter: '.formatStatusState' }"/>
+                    <ObjectNumber number="{quantityInDays}"/>
+                    <Text text="{externalCode}"/>
+                    <Text text="{comment}" maxLines="2"/>
+                  </ColumnListItem>
+                </items>
+              </Table>
+            </IconTabFilter>
+
+            <!-- ============================ Single upsert ============================ -->
+            <IconTabFilter id="tabSingle" icon="sap-icon://add-activity" text="{i18n>tabSingle}" key="single">
+              <f:SimpleForm id="singleForm" editable="true" layout="ResponsiveGridLayout"
+                labelSpanL="3" labelSpanM="4" columnsL="1" columnsM="1" maxContainerCols="1">
+                <f:content>
+                  <Label text="{i18n>lblUserId}" required="true"/>
+                  <Input id="sUserId" value="{form>/userId}" placeholder="e.g. IO_ADMIN"/>
+                  <Label text="{i18n>lblTimeType}" required="true"/>
+                  <ComboBox id="sTimeType" selectedKey="{form>/timeType}"
+                    items="{ path: '/TimeTypes', sorter: { path: 'externalName' }, length: 1000 }">
+                    <core:ListItem key="{externalCode}" text="{externalName}" additionalText="{externalCode}"/>
+                  </ComboBox>
+                  <Label text="{i18n>lblPeriod}" required="true"/>
+                  <DateRangeSelection id="sPeriod" dateValue="{form>/start}" secondDateValue="{form>/end}"/>
+                  <Label text="{i18n>lblExternalCode}"/>
+                  <Input id="sExternalCode" value="{form>/externalCode}" placeholder="{i18n>phExternalCode}"/>
+                  <Label text=""/>
+                  <Button id="sSubmit" text="{i18n>btnSubmit}" type="Emphasized" icon="sap-icon://save"
+                    press=".onUpsertSingle" enabled="{= !${view>/busy} }"/>
+                </f:content>
+              </f:SimpleForm>
+            </IconTabFilter>
+
+            <!-- ============================ Bulk upsert ============================ -->
+            <IconTabFilter id="tabBulk" icon="sap-icon://group" text="{i18n>tabBulk}" key="bulk">
+              <Panel headerText="{i18n>titleGenerator}" expandable="true" expanded="true">
+                <l:HorizontalLayout allowWrapping="true">
+                  <VBox class="sapUiSmallMarginEnd">
+                    <Label text="{i18n>lblUserIds}"/>
+                    <TextArea value="{bulk>/gen/userIds}" rows="2" width="18rem" placeholder="IO_ADMIN, 70004, 70005"/>
+                  </VBox>
+                  <VBox class="sapUiSmallMarginEnd">
+                    <Label text="{i18n>lblTimeType}"/>
+                    <ComboBox selectedKey="{bulk>/gen/timeType}" width="14rem"
+                      items="{ path: '/TimeTypes', sorter: { path: 'externalName' }, length: 1000 }">
+                      <core:ListItem key="{externalCode}" text="{externalName}" additionalText="{externalCode}"/>
+                    </ComboBox>
+                  </VBox>
+                  <VBox class="sapUiSmallMarginEnd">
+                    <Label text="{i18n>lblPeriod}"/>
+                    <DateRangeSelection dateValue="{bulk>/gen/start}" secondDateValue="{bulk>/gen/end}" width="16rem"/>
+                  </VBox>
+                  <VBox>
+                    <Label text=""/>
+                    <Button text="{i18n>btnGenerate}" icon="sap-icon://add" press=".onGenerateRows"/>
+                  </VBox>
+                </l:HorizontalLayout>
+              </Panel>
+
+              <Table id="bulkTable" mode="MultiSelect" items="{bulk>/rows}">
+                <headerToolbar>
+                  <OverflowToolbar>
+                    <Title text="{ parts: ['i18n>titleRows', 'bulk>/rows/length'], formatter: '.formatMessage' }" level="H2"/>
+                    <ToolbarSpacer/>
+                    <Button text="{i18n>btnAddRow}" icon="sap-icon://add" press=".onAddRow"/>
+                    <Button text="{i18n>btnRemoveRows}" icon="sap-icon://delete" press=".onRemoveRows"/>
+                    <Button text="{i18n>btnSubmitBulk}" type="Emphasized" icon="sap-icon://upload-to-cloud"
+                      press=".onUpsertBulk" enabled="{= !${view>/busy} }"/>
+                  </OverflowToolbar>
+                </headerToolbar>
+                <columns>
+                  <Column><Text text="{i18n>colUserId}"/></Column>
+                  <Column><Text text="{i18n>colTimeType}"/></Column>
+                  <Column><Text text="{i18n>colStart}"/></Column>
+                  <Column><Text text="{i18n>colEnd}"/></Column>
+                  <Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>colCode}"/></Column>
+                </columns>
+                <items>
+                  <ColumnListItem>
+                    <Input value="{bulk>userId}"/>
+                    <ComboBox selectedKey="{bulk>timeType}"
+                      items="{ path: '/TimeTypes', sorter: { path: 'externalName' }, length: 1000, templateShareable: true }">
+                      <core:ListItem key="{externalCode}" text="{externalName}" additionalText="{externalCode}"/>
+                    </ComboBox>
+                    <DatePicker value="{bulk>startDate}" valueFormat="yyyy-MM-dd" displayFormat="medium"/>
+                    <DatePicker value="{bulk>endDate}" valueFormat="yyyy-MM-dd" displayFormat="medium"/>
+                    <Input value="{bulk>externalCode}" placeholder="auto"/>
+                  </ColumnListItem>
+                </items>
+              </Table>
+
+              <Table id="bulkResults" class="lmResultTitle" items="{bulk>/result/results}" visible="{= !!${bulk>/result} }">
+                <headerToolbar>
+                  <OverflowToolbar>
+                    <Title level="H2" text="{ parts: ['i18n>titleResults', 'bulk>/result/succeeded', 'bulk>/result/failed'], formatter: '.formatMessage' }"/>
+                  </OverflowToolbar>
+                </headerToolbar>
+                <columns>
+                  <Column><Text text="{i18n>colResult}"/></Column>
+                  <Column><Text text="{i18n>colCode}"/></Column>
+                  <Column><Text text="{i18n>colUserId}"/></Column>
+                  <Column><Text text="{i18n>colTimeType}"/></Column>
+                  <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>colEditStatus}"/></Column>
+                  <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>colMessage}"/></Column>
+                </columns>
+                <items>
+                  <ColumnListItem>
+                    <ObjectStatus text="{bulk>status}" state="{= ${bulk>status} === 'OK' ? 'Success' : 'Error' }"
+                      icon="{= ${bulk>status} === 'OK' ? 'sap-icon://sys-enter-2' : 'sap-icon://error' }"/>
+                    <Text text="{bulk>externalCode}"/>
+                    <Text text="{bulk>userId}"/>
+                    <Text text="{bulk>timeType}"/>
+                    <Text text="{bulk>editStatus}"/>
+                    <Text text="{bulk>message}"/>
+                  </ColumnListItem>
+                </items>
+              </Table>
+            </IconTabFilter>
+
+          </items>
+        </IconTabBar>
+      </content>
+    </Page>
+  </App>
+</mvc:View>

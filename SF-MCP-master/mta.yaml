@@ -1,0 +1,75 @@
+_schema-version: "3.1"
+ID: sf-leave-mcp
+version: 1.0.0
+description: SAP CAP + SAPUI5 SuccessFactors leave management with an MCP server (@cap-js/mcp)
+
+parameters:
+  enable-parallel-deployments: true
+
+build-parameters:
+  before-all:
+    - builder: custom
+      commands:
+        - npm ci
+        - npx cds build --production
+
+modules:
+  # --------------------------------------------------------------- CAP service
+  - name: sf-leave-mcp-srv
+    type: nodejs
+    path: gen/srv
+    parameters:
+      buildpack: nodejs_buildpack
+      memory: 256M
+      disk-quota: 512M
+      readiness-health-check-type: http
+      readiness-health-check-http-endpoint: /health
+    properties:
+      # optional overrides, see README
+      SF_UPSERT_PATH: /odata/v2/upsert
+      SF_WORKFLOW_CONFIRMED: true
+    build-parameters:
+      builder: npm
+    provides:
+      - name: srv-api
+        properties:
+          srv-url: ${default-url}
+    requires:
+      - name: sf-leave-mcp-auth
+      - name: sf-leave-mcp-destination
+
+  # ------------------------------------------------- App Router (UI + login)
+  - name: sf-leave-mcp-router
+    type: approuter.nodejs
+    path: app
+    parameters:
+      memory: 256M
+      disk-quota: 256M
+      keep-existing-routes: true
+    requires:
+      - name: srv-api
+        group: destinations
+        properties:
+          name: srv-api
+          url: ~{srv-url}
+          forwardAuthToken: true
+      - name: sf-leave-mcp-auth
+
+resources:
+  - name: sf-leave-mcp-auth
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: xsuaa
+      service-plan: application
+      path: ./xs-security.json
+      config:
+        xsappname: sf-leave-mcp-${org}-${space}
+
+  # The SuccessFactors destination "SFSF" (URL https://apisalesdemo8.successfactors.com,
+  # BasicAuthentication or OAuth2SAMLBearerAssertion) is maintained in this destination
+  # service instance or at subaccount level.
+  - name: sf-leave-mcp-destination
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: destination
+      service-plan: lite

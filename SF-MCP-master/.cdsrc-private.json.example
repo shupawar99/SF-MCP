@@ -1,0 +1,15 @@
+{
+  "requires": {
+    "SFSF": {
+      "[development]": {
+        "credentials": {
+          "url": "https://apisalesdemo8.successfactors.com",
+          "authentication": "BasicAuthentication",
+          "path": "/odata/v2",
+          "username": "<user>@<companyId>",
+          "password": "<password>"
+        }
+      }
+    }
+  }
+}

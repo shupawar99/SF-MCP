@@ -1,0 +1,7 @@
+externalCode;externalName_defaultValue;unit;category;country;allowedFractionsUnitDay;allowedFractionsUnitHour;undeterminedEndDateAllowed;flexibleRequestingAllowed;workflowConfiguration
+TT_VAC_REC;Vacation;DAYS;ABSENCE;USA;HALF_DAY;;false;true;WF_TIME_OFF
+TT_SICK_REC;Sickness;DAYS;ABSENCE;USA;HALF_DAY;;true;false;
+PTO;Paid Time Off;DAYS;ABSENCE;USA;FULL_DAY;;false;true;WF_TIME_OFF
+PaternLve;Paternity Leave;DAYS;ABSENCE;USA;FULL_DAY;;false;false;WF_TIME_OFF
+TT_PERS_REC;Personal Leave;HOURS;ABSENCE;USA;;QUARTER_HOUR;false;false;WF_TIME_OFF
+TT_TRAIN;Training;HOURS;ATTENDANCE;;;HALF_HOUR;false;false;

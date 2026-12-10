@@ -1,0 +1,60 @@
+{
+  "xsappname": "sf-leave-mcp",
+  "tenant-mode": "dedicated",
+  "description": "SuccessFactors Leave Management (CAP + MCP)",
+  "scopes": [
+    {
+      "name": "$XSAPPNAME.LeaveViewer",
+      "description": "Read leave types and employee leaves"
+    },
+    {
+      "name": "$XSAPPNAME.LeaveAdmin",
+      "description": "Create or update (upsert) employee leaves"
+    }
+  ],
+  "attributes": [],
+  "role-templates": [
+    {
+      "name": "LeaveViewer",
+      "description": "Read SuccessFactors leave data",
+      "scope-references": [
+        "$XSAPPNAME.LeaveViewer"
+      ]
+    },
+    {
+      "name": "LeaveAdmin",
+      "description": "Read and upsert SuccessFactors leaves",
+      "scope-references": [
+        "$XSAPPNAME.LeaveViewer",
+        "$XSAPPNAME.LeaveAdmin"
+      ]
+    }
+  ],
+  "role-collections": [
+    {
+      "name": "SFLeaveViewer",
+      "description": "SuccessFactors Leave Manager – read only",
+      "role-template-references": [
+        "$XSAPPNAME.LeaveViewer"
+      ]
+    },
+    {
+      "name": "SFLeaveAdmin",
+      "description": "SuccessFactors Leave Manager – read and upsert",
+      "role-template-references": [
+        "$XSAPPNAME.LeaveAdmin"
+      ]
+    }
+  ],
+  "oauth2-configuration": {
+    "redirect-uris": [
+      "https://*.hana.ondemand.com/**",
+      "https://*.applicationstudio.cloud.sap/**",
+      "http://localhost:*/**"
+    ]
+  },
+  "authorities": [
+    "$XSAPPNAME.LeaveViewer",
+    "$XSAPPNAME.LeaveAdmin"
+  ]
+}
