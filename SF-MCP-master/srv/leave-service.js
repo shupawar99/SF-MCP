@@ -26,6 +26,21 @@ module.exports = class LeaveManagementService extends cds.ApplicationService {
 
     const { TimeTypes, EmployeeTimes } = this.entities
 
+    // ---- LLM for the A2A agent (@agent) ---------------------------------------
+    // @cap-js/agents asks the service for its chat model via the `buildModel` event.
+    // With GEMINI_API_KEY set (e.g. in .env) the agent uses Google Gemini through the
+    // native LangChain connector; otherwise next() keeps cds.requires.llm (Anthropic /
+    // OpenAI key from .env, SAP AI Core in production, or the mock LLM).
+    // Use the native connector, not Gemini's OpenAI-compatible endpoint: that one
+    // drops `thought_signature` on tool calls ("Function call is missing a thought_signature").
+    this.on('buildModel', async (req, next) => {
+      if (!process.env.GEMINI_API_KEY) return next()
+      const { ChatGoogleGenerativeAI } = await import('@langchain/google-genai')
+      const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
+      LOG.info('agent uses Gemini model', model)
+      return new ChatGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY, model })
+    })
+
     // ---- Reads: delegate the projection queries to SuccessFactors ------------
     this.on('READ', [TimeTypes, EmployeeTimes], async (req) => {
       try {

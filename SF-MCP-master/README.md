@@ -237,3 +237,24 @@ npm test
 
 The tests check that the payload matches the reference exactly, the date conversion, input
 validation, and the CQN → OData v2 translation and row mapping.
+
+## Built-in AI agent (A2A) and chat
+
+Besides the MCP server, `@cap-js/agents` turns `LeaveManagementService` into an agent, so
+you can talk to the service from this project without connecting an external MCP client.
+All AI annotations live in `srv/leave-ai.cds`:
+
+| Endpoint | What |
+|---|---|
+| `/a2a/leave-management` | A2A agent (JSON-RPC `message/send`) |
+| `/a2a/leave-management/preview/` | Chat UI shipped by the plugin |
+| `/a2a/leave-management/.well-known/agent-card.json` | Agent card |
+| SAPUI5 app, tab **AI Assistant** | Chat inside the Leave Manager |
+
+* `upsertLeave` and `upsertBulkLeaves` are `@agent.hitl`: the agent pauses before writing to
+  SuccessFactors until you click **Approve** (or **Reject** / type a reason).
+* The agent runs the same handlers, `@requires` checks and validation as OData and MCP.
+* LLM: in development `"llm": "auto"` picks up `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` from
+  `.env` (see `.env.example`). Without a key a mock LLM answers and never calls actions.
+  In production the agent uses SAP AI Core (`kind: "aicore"`); run `cds add ai` to bind it.
+* Watch the agent's tool calls with `DEBUG=agents cds watch`.

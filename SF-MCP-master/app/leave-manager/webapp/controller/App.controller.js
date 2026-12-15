@@ -16,6 +16,28 @@ sap.ui.define([
     return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate());
   }
 
+  /** A2A endpoint of the agent (@agent on LeaveManagementService). */
+  var AGENT_URL = "/a2a/leave-management";
+
+  function newId() {
+    return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2);
+  }
+
+  /** Text of an A2A result: status message, else first artifact. */
+  function resultText(result) {
+    var parts = (result && ((result.status && result.status.message && result.status.message.parts) ||
+      (result.artifacts && result.artifacts[0] && result.artifacts[0].parts))) || [];
+    return parts.filter(function (p) { return p.kind === "text" || p.text; }).map(function (p) { return p.text; }).join("");
+  }
+
+  /** The action the agent wants to run while waiting for approval (HITL), as readable text. */
+  function pendingActionText(result) {
+    var parts = (result && result.status && result.status.message && result.status.message.parts) || [];
+    var data = parts.filter(function (p) { return p.kind === "data"; }).map(function (p) { return p.data; })[0];
+    var req = data && data.actionRequests && data.actionRequests[0];
+    return req ? req.name + "\n" + JSON.stringify(req.args, null, 2) : "";
+  }
+
   function emptyForm() {
     return { userId: "", timeType: "", start: null, end: null, externalCode: "" };
   }
@@ -31,6 +53,7 @@ sap.ui.define([
         rows: [{ userId: "", timeType: "", startDate: "", endDate: "", externalCode: "" }],
         result: null
       }), "bulk");
+      this.getView().setModel(new JSONModel({ messages: [], input: "", busy: false, contextId: null, taskId: null }), "chat");
     },
 
     _text: function (key, args) {
@@ -193,6 +216,98 @@ sap.ui.define([
       }.bind(this)).catch(this._showError.bind(this)).finally(function () {
         viewModel.setProperty("/busy", false);
       });
+    },
+
+    // ------------------------------------------------------------ AI Assistant
+    // Talks to the A2A agent of LeaveManagementService with plain fetch (JSON-RPC
+    // message/send). Writes (upsertLeave / upsertBulkLeaves) are @agent.hitl, so the
+    // agent pauses with state "input-required" until the user approves.
+    _addChat: function (role, text, details) {
+      var model = this.getView().getModel("chat");
+      model.setProperty("/messages", model.getProperty("/messages").concat([{ role: role, text: text, details: details || "" }]));
+      setTimeout(function () {
+        var items = this.byId("chatList").getItems();
+        if (items.length) { items[items.length - 1].getDomRef() && items[items.length - 1].getDomRef().scrollIntoView({ block: "end" }); }
+      }.bind(this), 0);
+    },
+
+    /** CSRF token for the App Router (production); CAP itself ignores it locally. */
+    _csrfToken: function () {
+      if (this._csrf !== undefined) { return Promise.resolve(this._csrf); }
+      return fetch(AGENT_URL + "/.well-known/agent-card.json", { headers: { "X-CSRF-Token": "Fetch" }, credentials: "include" })
+        .then(function (r) {
+          var token = r.headers.get("X-CSRF-Token");
+          if (r.ok) { this._csrf = token; } // don't remember a failed (e.g. 401) attempt
+          return token;
+        }.bind(this))
+        .catch(function () { return null; });
+    },
+
+    _sendToAgent: function (text, taskId) {
+      var chat = this.getView().getModel("chat");
+      var message = { kind: "message", role: "user", messageId: newId(), parts: [{ kind: "text", text: text }] };
+      if (chat.getProperty("/contextId")) { message.contextId = chat.getProperty("/contextId"); }
+      if (taskId) { message.taskId = taskId; }
+      chat.setProperty("/busy", true);
+
+      return this._csrfToken().then(function (token) {
+        var headers = { "Content-Type": "application/json" };
+        if (token) { headers["X-CSRF-Token"] = token; }
+        return fetch(AGENT_URL, {
+          method: "POST", headers: headers, credentials: "include",
+          body: JSON.stringify({ jsonrpc: "2.0", id: newId(), method: "message/send", params: { message: message } })
+        });
+      }).then(function (resp) {
+        if (resp.status === 403) { this._csrf = undefined; }
+        if (!resp.ok) { throw new Error(resp.status + " " + resp.statusText); }
+        return resp.json();
+      }.bind(this)).then(function (envelope) {
+        if (envelope.error) { throw new Error(envelope.error.message || "Agent request failed"); }
+        var result = envelope.result || {};
+        if (result.contextId) { chat.setProperty("/contextId", result.contextId); }
+        var state = result.status && result.status.state;
+        if (state === "input-required") {
+          chat.setProperty("/taskId", result.id);
+          this._addChat("agent", resultText(result) || this._text("chatApprovalHint"), pendingActionText(result));
+          return;
+        }
+        chat.setProperty("/taskId", null);
+        if (state === "failed") {
+          this._addChat("error", resultText(result) || this._text("chatFailed"));
+          return;
+        }
+        this._addChat("agent", resultText(result) || this._text("chatNoAnswer"));
+        // the agent may have changed data in SuccessFactors
+        this.onRefreshLeaves();
+      }.bind(this)).catch(function (err) {
+        this._addChat("error", err.message || String(err));
+      }.bind(this)).finally(function () {
+        chat.setProperty("/busy", false);
+      });
+    },
+
+    onSendChat: function () {
+      var chat = this.getView().getModel("chat");
+      var text = (chat.getProperty("/input") || "").trim();
+      if (!text || chat.getProperty("/busy")) { return; }
+      chat.setProperty("/input", "");
+      this._addChat("user", text);
+      // a new message while approval is pending counts as rejection with a reason
+      this._sendToAgent(text, chat.getProperty("/taskId"));
+    },
+
+    onApprove: function () {
+      this._addChat("user", this._text("btnApprove"));
+      this._sendToAgent("approve", this.getView().getModel("chat").getProperty("/taskId"));
+    },
+
+    onReject: function () {
+      this._addChat("user", this._text("btnReject"));
+      this._sendToAgent("reject", this.getView().getModel("chat").getProperty("/taskId"));
+    },
+
+    onNewChat: function () {
+      this.getView().getModel("chat").setData({ messages: [], input: "", busy: false, contextId: null, taskId: null });
     }
   });
 });

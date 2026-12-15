@@ -17,7 +17,9 @@
     "build": "cds build --production"
   },
   "dependencies": {
+    "@cap-js/agents": "^0.9.11",
     "@cap-js/mcp": "^1.5.0",
+    "@langchain/google-genai": "^2.3.10",
     "@sap-cloud-sdk/connectivity": "^4.10.0",
     "@sap-cloud-sdk/http-client": "^4.10.0",
     "@sap-cloud-sdk/resilience": "^4.10.0",
@@ -30,6 +32,9 @@
     "@sap/cds-dk": "^10.2.1"
   },
   "cds": {
+    "cdsc": {
+      "propagateDocComments": true
+    },
     "mcp": {
       "per_action_tool": true,
       "autowire": {
@@ -93,10 +98,20 @@
               ]
             }
           }
-        }
+        },
+        "llm": "auto"
       },
       "[production]": {
-        "auth": "xsuaa"
+        "auth": "xsuaa",
+        "llm": {
+          "kind": "aicore",
+          "model": "anthropic--claude-4.6-sonnet"
+        }
+      },
+      "kinds": {
+        "mock": {
+          "impl": "@cap-js/agents/lib/models/mock"
+        }
       }
     }
   }

@@ -221,6 +221,35 @@
               </Table>
             </IconTabFilter>
 
+            <!-- ============================ AI Assistant (A2A agent) ============================ -->
+            <IconTabFilter id="tabAssistant" icon="sap-icon://da" text="{i18n>tabAssistant}" key="assistant">
+              <VBox class="lmChat">
+                <List id="chatList" items="{chat>/messages}" showNoData="true" noDataText="{i18n>chatEmpty}" showSeparators="None">
+                  <CustomListItem>
+                    <VBox class="{= ${chat>role} === 'user' ? 'lmMsg lmMsgUser' : ${chat>role} === 'error' ? 'lmMsg lmMsgError' : 'lmMsg lmMsgAgent' }">
+                      <Label text="{= ${chat>role} === 'user' ? ${i18n>chatYou} : ${i18n>chatAgent} }" design="Bold"/>
+                      <Text text="{chat>text}" renderWhitespace="true"/>
+                      <Text text="{chat>details}" visible="{= !!${chat>details} }" renderWhitespace="true" class="lmMsgDetails"/>
+                    </VBox>
+                  </CustomListItem>
+                </List>
+                <MessageStrip text="{i18n>chatApprovalHint}" type="Warning" showIcon="true" visible="{= !!${chat>/taskId} }" class="sapUiTinyMarginTopBottom"/>
+                <HBox visible="{= !!${chat>/taskId} }" class="sapUiTinyMarginBottom">
+                  <Button text="{i18n>btnApprove}" type="Accept" icon="sap-icon://accept" press=".onApprove" enabled="{= !${chat>/busy} }" class="sapUiTinyMarginEnd"/>
+                  <Button text="{i18n>btnReject}" type="Reject" icon="sap-icon://decline" press=".onReject" enabled="{= !${chat>/busy} }"/>
+                </HBox>
+                <HBox alignItems="Center">
+                  <TextArea id="chatInput" value="{chat>/input}" rows="2" width="100%" growing="true" growingMaxLines="6"
+                    placeholder="{i18n>chatPlaceholder}" enabled="{= !${chat>/busy} }" layoutData="{ type: 'sap.m.FlexItemData', growFactor: 1 }"/>
+                  <VBox class="sapUiTinyMarginBegin">
+                    <Button text="{i18n>btnSend}" type="Emphasized" icon="sap-icon://paper-plane" press=".onSendChat" enabled="{= !${chat>/busy} }"/>
+                    <Button text="{i18n>btnNewChat}" icon="sap-icon://refresh" press=".onNewChat" enabled="{= !${chat>/busy} }" class="sapUiTinyMarginTop"/>
+                  </VBox>
+                </HBox>
+                <BusyIndicator visible="{chat>/busy}" text="{i18n>chatThinking}" size="1.2rem" class="sapUiTinyMarginTop"/>
+              </VBox>
+            </IconTabFilter>
+
           </items>
         </IconTabBar>
       </content>
